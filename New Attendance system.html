@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Attendance Portal</title>
+
+<style>
+body { font-family: Arial; text-align:center; background:#f4f4f4; }
+h1 { background:#333; color:white; padding:10px; }
+input, select { padding:8px; margin:5px; }
+button { padding:6px 10px; margin:5px; cursor:pointer; }
+
+table {
+    margin:20px auto;
+    border-collapse:collapse;
+    width:80%;
+    background:white;
+}
+th, td {
+    border:1px solid #ddd;
+    padding:10px;
+}
+th { background:#555; color:white; }
+</style>
+</head>
+
+<body>
+
+<h1>Online Attendance Portal</h1>
+
+<div id="loginDiv">
+<h2>Login</h2>
+
+<select id="role">
+<option value="teacher">Teacher</option>
+<option value="student">Student</option>
+</select><br>
+
+<input type="text" id="username" placeholder="Username"><br>
+<input type="password" id="password" placeholder="Password"><br>
+
+<button onclick="login()">Login</button>
+<p id="msg" style="color:red;"></p>
+</div>
+
+<div id="teacherDiv" style="display:none;">
+<h2>Teacher Dashboard</h2>
+
+<table>
+<tr>
+<th>Student</th>
+<th>Present</th>
+<th>Absent</th>
+<th>Percentage</th>
+<th>Action</th>
+</tr>
+<tbody id="tableBody"></tbody>
+</table>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+<div id="studentDiv" style="display:none;">
+<h2>Student Dashboard</h2>
+<h3 id="studentName"></h3>
+<p id="studentData"></p>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+<script>
+
+var students = ["Ayush Raj","Aman Sharma","Faizan Hussain","Andre Aiba"];
+
+// PAGE LOAD
+window.onload = function() {
+    var session = localStorage.getItem("session");
+
+    if (session == "teacher") {
+        showTeacher();
+    }
+    else if (session != null && session.indexOf("student_") == 0) {
+        var index = parseInt(session.split("_")[1]);
+        showStudentDashboard(index);
+    }
+};
+
+// LOGIN
+function login() {
+    var role = document.getElementById("role").value;
+    var user = document.getElementById("username").value.toLowerCase();
+    var pass = document.getElementById("password").value;
+
+    document.getElementById("msg").innerHTML = "";
+
+    if (role == "teacher" && user == "admin" && pass == "1234") {
+        localStorage.setItem("session", "teacher");
+        showTeacher();
+    }
+    else if (role == "student") {
+
+        var index = -1;
+
+        for (var i = 0; i < students.length; i++) {
+            var fname = students[i].split(" ")[0].toLowerCase();
+            if (fname == user) {
+                index = i;
+                break;
+            }
+        }
+
+        if (index != -1 && pass == "1234") {
+            localStorage.setItem("session", "student_" + index);
+            showStudentDashboard(index);
+        } else {
+            document.getElementById("msg").innerHTML = "Invalid Student Login";
+        }
+    }
+    else {
+        document.getElementById("msg").innerHTML = "Invalid Login";
+    }
+}
+
+// SHOW TEACHER
+function showTeacher() {
+    document.getElementById("loginDiv").style.display = "none";
+    document.getElementById("studentDiv").style.display = "none";
+    document.getElementById("teacherDiv").style.display = "block";
+    loadTable();
+}
+
+// SHOW STUDENT
+function showStudentDashboard(index) {
+    document.getElementById("loginDiv").style.display = "none";
+    document.getElementById("teacherDiv").style.display = "none";
+    document.getElementById("studentDiv").style.display = "block";
+    showStudent(index);
+}
+
+// LOGOUT
+function logout() {
+    localStorage.removeItem("session");
+
+    document.getElementById("username").value = "";
+    document.getElementById("password").value = "";
+
+    document.getElementById("teacherDiv").style.display = "none";
+    document.getElementById("studentDiv").style.display = "none";
+    document.getElementById("loginDiv").style.display = "block";
+}
+
+// LOAD TABLE
+function loadTable() {
+    var data = localStorage.getItem("attendance");
+    if (data != null) {
+        data = JSON.parse(data);
+    } else {
+        data = [];
+    }
+
+    var html = "";
+
+    for (var i = 0; i < students.length; i++) {
+
+        var p = 0;
+        var a = 0;
+
+        if (data[i] != null) {
+            p = parseInt(data[i].p);
+            a = parseInt(data[i].a);
+        }
+
+        var percent = calculatePercent(p, a);
+
+        html += "<tr>";
+        html += "<td>" + students[i] + "</td>";
+        html += "<td id='p" + i + "'>" + p + "</td>";
+        html += "<td id='a" + i + "'>" + a + "</td>";
+        html += "<td id='per" + i + "'>" + percent + "%</td>";
+        html += "<td>";
+        html += "<button onclick=\"mark(" + i + ",'p')\">P</button>";
+        html += "<button onclick=\"mark(" + i + ",'a')\">A</button>";
+        html += "</td>";
+        html += "</tr>";
+    }
+
+    document.getElementById("tableBody").innerHTML = html;
+}
+
+// MARK
+function mark(id, type) {
+    var p = parseInt(document.getElementById("p"+id).innerHTML);
+    var a = parseInt(document.getElementById("a"+id).innerHTML);
+
+    if (type == "p") p++;
+    else a++;
+
+    document.getElementById("p"+id).innerHTML = p;
+    document.getElementById("a"+id).innerHTML = a;
+
+    var percent = calculatePercent(p, a);
+    document.getElementById("per"+id).innerHTML = percent + "%";
+
+    saveData();
+}
+
+// CALCULATE
+function calculatePercent(p, a) {
+    var total = p + a;
+    if (total == 0) return 0;
+    return ((p / total) * 100).toFixed(1);
+}
+
+// SAVE
+function saveData() {
+    var data = [];
+
+    for (var i = 0; i < students.length; i++) {
+        data.push({
+            p: document.getElementById("p"+i).innerHTML,
+            a: document.getElementById("a"+i).innerHTML
+        });
+    }
+
+    localStorage.setItem("attendance", JSON.stringify(data));
+}
+
+// STUDENT VIEW
+function showStudent(index) {
+    var data = localStorage.getItem("attendance");
+    if (data != null) {
+        data = JSON.parse(data);
+    } else {
+        data = [];
+    }
+
+    var p = 0;
+    var a = 0;
+
+    if (data[index] != null) {
+        p = parseInt(data[index].p);
+        a = parseInt(data[index].a);
+    }
+
+    var percent = calculatePercent(p, a);
+
+    document.getElementById("studentName").innerHTML = students[index];
+
+    document.getElementById("studentData").innerHTML =
+        "Present: " + p +
+        " | Absent: " + a +
+        " | Percentage: " + percent + "%";
+}
+
+</script>
+
+</body>
+</html>
